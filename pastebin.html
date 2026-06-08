@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PasteVault — Share Code & Text</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #18181f;
+    --surface3: #22222c;
+    --border: #2a2a38;
+    --accent: #7c6af7;
+    --accent2: #a78bfa;
+    --accent-glow: rgba(124, 106, 247, 0.18);
+    --green: #34d399;
+    --red: #f87171;
+    --yellow: #fbbf24;
+    --text: #e8e8f0;
+    --text2: #9090a8;
+    --text3: #5a5a70;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,106,247,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,106,247,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Header */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(10,10,15,0.85);
+    backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 2rem;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo {
+    font-family: var(--sans);
+    font-weight: 800;
+    font-size: 1.25rem;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-decoration: none;
+  }
+
+  .logo-icon {
+    width: 28px; height: 28px;
+    background: var(--accent);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+
+  .logo span { color: var(--accent2); }
+
+  nav { display: flex; gap: 4px; align-items: center; }
+
+  .nav-btn {
+    background: none;
+    border: 1px solid transparent;
+    color: var(--text2);
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    padding: 6px 14px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.02em;
+  }
+
+  .nav-btn:hover { background: var(--surface2); color: var(--text); border-color: var(--border); }
+  .nav-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* Main layout */
+  main {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    max-width: 960px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 2rem 1.5rem 4rem;
+  }
+
+  /* Views */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ============ COMPOSE VIEW ============ */
+  .compose-header {
+    margin-bottom: 1.5rem;
+  }
+
+  .compose-title {
+    font-family: var(--sans);
+    font-size: 1.8rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin-bottom: 4px;
+  }
+
+  .compose-subtitle { color: var(--text3); font-size: 0.8rem; }
+
+  .field-row {
+    display: grid;
+    grid-template-columns: 1fr 180px 140px;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+
+  .field { display: flex; flex-direction: column; gap: 5px; }
+
+  label {
+    font-size: 0.68rem;
+    color: var(--text3);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  input, select {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    padding: 8px 12px;
+    border-radius: 7px;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  input:focus, select:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  select option { background: var(--surface2); }
+
+  .editor-wrap {
+    position: relative;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--surface);
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+
+  .editor-wrap:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .editor-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .editor-toolbar-left { display: flex; align-items: center; gap: 8px; }
+
+  .toolbar-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+  }
+  .dot-red { background: #f87171; }
+  .dot-yellow { background: #fbbf24; }
+  .dot-green { background: #34d399; }
+
+  .lang-label {
+    font-size: 0.7rem;
+    color: var(--text3);
+    margin-left: 8px;
+    letter-spacing: 0.06em;
+  }
+
+  .char-count { font-size: 0.7rem; color: var(--text3); }
+
+  .editor-inner {
+    display: flex;
+    min-height: 360px;
+  }
+
+  .line-numbers {
+    padding: 14px 0;
+    min-width: 48px;
+    text-align: right;
+    padding-right: 14px;
+    background: var(--surface2);
+    border-right: 1px solid var(--border);
+    color: var(--text3);
+    font-size: 0.76rem;
+    line-height: 1.65;
+    user-select: none;
+    flex-shrink: 0;
+  }
+
+  textarea {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    line-height: 1.65;
+    padding: 14px 16px;
+    resize: none;
+    outline: none;
+    min-height: 360px;
+    tab-size: 2;
+    white-space: pre;
+    overflow-wrap: normal;
+    overflow-x: auto;
+  }
+
+  .compose-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 12px;
+  }
+
+  .compose-footer-left { display: flex; gap: 8px; align-items: center; }
+
+  .tag-input-wrap {
+    display: flex;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  .tag-input-wrap span { font-size: 0.7rem; color: var(--text3); }
+  .tag-input-wrap input { border: none; background: none; box-shadow: none; padding: 8px 0; width: 140px; }
+  .tag-input-wrap input:focus { box-shadow: none; }
+
+  .btn {
+    font-family: var(--mono);
+    font-size: 0.82rem;
+    padding: 9px 20px;
+    border-radius: 7px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    font-weight: 500;
+  }
+
+  .btn-primary:hover {
+    background: var(--accent2);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 20px rgba(124,106,247,0.4);
+  }
+
+  .btn-ghost {
+    background: var(--surface2);
+    color: var(--text2);
+    border: 1px solid var(--border);
+  }
+
+  .btn-ghost:hover { background: var(--surface3); color: var(--text); }
+
+  .btn-danger {
+    background: rgba(248,113,113,0.1);
+    color: var(--red);
+    border: 1px solid rgba(248,113,113,0.2);
+  }
+
+  .btn-danger:hover { background: rgba(248,113,113,0.2); }
+
+  .btn-success {
+    background: rgba(52,211,153,0.1);
+    color: var(--green);
+    border: 1px solid rgba(52,211,153,0.2);
+  }
+
+  /* ============ PASTES LIST VIEW ============ */
+  .list-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 1.5rem;
+  }
+
+  .list-title {
+    font-family: var(--sans);
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+
+  .list-meta { color: var(--text3); font-size: 0.78rem; margin-top: 2px; }
+
+  .search-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 1.2rem;
+  }
+
+  .search-bar input { flex: 1; }
+
+  .paste-grid { display: flex; flex-direction: column; gap: 10px; }
+
+  .paste-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .paste-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .paste-card:hover {
+    border-color: var(--accent);
+    transform: translateX(4px);
+    background: var(--surface2);
+  }
+
+  .paste-card:hover::before { opacity: 1; }
+
+  .paste-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 6px;
+  }
+
+  .paste-name {
+    font-family: var(--sans);
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--text);
+    letter-spacing: -0.01em;
+  }
+
+  .paste-name.untitled { color: var(--text3); font-style: italic; }
+
+  .paste-badges { display: flex; gap: 6px; flex-shrink: 0; }
+
+  .badge {
+    font-size: 0.65rem;
+    padding: 2px 8px;
+    border-radius: 4px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+
+  .badge-lang {
+    background: rgba(124,106,247,0.15);
+    color: var(--accent2);
+    border: 1px solid rgba(124,106,247,0.2);
+  }
+
+  .badge-exp {
+    background: rgba(251,191,36,0.1);
+    color: var(--yellow);
+    border: 1px solid rgba(251,191,36,0.15);
+  }
+
+  .badge-public {
+    background: rgba(52,211,153,0.08);
+    color: var(--green);
+    border: 1px solid rgba(52,211,153,0.15);
+  }
+
+  .badge-private {
+    background: rgba(90,90,112,0.2);
+    color: var(--text3);
+    border: 1px solid var(--border);
+  }
+
+  .paste-preview {
+    font-size: 0.76rem;
+    color: var(--text3);
+    line-height: 1.5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .paste-card-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+  }
+
+  .paste-meta-row { display: flex; gap: 16px; }
+  .paste-meta-item { font-size: 0.68rem; color: var(--text3); display: flex; align-items: center; gap: 4px; }
+
+  .empty-state {
+    text-align: center;
+    padding: 5rem 2rem;
+    color: var(--text3);
+  }
+
+  .empty-icon { font-size: 3rem; margin-bottom: 1rem; opacity: 0.3; }
+  .empty-title { font-family: var(--sans); font-size: 1.1rem; color: var(--text2); margin-bottom: 6px; }
+  .empty-sub { font-size: 0.8rem; }
+
+  /* ============ VIEW PASTE VIEW ============ */
+  .view-paste-header {
+    margin-bottom: 1.5rem;
+  }
+
+  .view-paste-name {
+    font-family: var(--sans);
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin-bottom: 8px;
+  }
+
+  .view-paste-name.untitled { color: var(--text3); font-style: italic; }
+
+  .view-meta-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .view-meta-item {
+    font-size: 0.75rem;
+    color: var(--text3);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .view-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+  }
+
+  .code-block {
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--surface);
+  }
+
+  .code-block-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .code-block-lang {
+    font-size: 0.72rem;
+    color: var(--accent2);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .code-block-actions { display: flex; gap: 6px; }
+
+  .code-view {
+    display: flex;
+    max-height: 600px;
+    overflow-y: auto;
+  }
+
+  .code-view::-webkit-scrollbar { width: 6px; height: 6px; }
+  .code-view::-webkit-scrollbar-track { background: var(--surface); }
+  .code-view::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .code-lines {
+    padding: 14px 0;
+    min-width: 52px;
+    text-align: right;
+    padding-right: 16px;
+    background: var(--surface2);
+    border-right: 1px solid var(--border);
+    color: var(--text3);
+    font-size: 0.78rem;
+    line-height: 1.65;
+    user-select: none;
+    flex-shrink: 0;
+  }
+
+  .code-content {
+    padding: 14px 18px;
+    font-size: 0.85rem;
+    line-height: 1.65;
+    color: var(--text);
+    overflow-x: auto;
+    white-space: pre;
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* Toast */
+  .toast-container {
+    position: fixed;
+    bottom: 2rem;
+    right: 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 9999;
+  }
+
+  .toast {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-size: 0.8rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    animation: toastIn 0.2s ease;
+    max-width: 300px;
+  }
+
+  .toast.success { border-color: rgba(52,211,153,0.3); }
+  .toast.error { border-color: rgba(248,113,113,0.3); }
+  .toast-icon { font-size: 1rem; }
+
+  @keyframes toastIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Stats bar */
+  .stats-bar {
+    display: flex;
+    gap: 24px;
+    margin-bottom: 1.5rem;
+    padding: 12px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .stat { text-align: center; }
+  .stat-val { font-family: var(--sans); font-weight: 800; font-size: 1.2rem; color: var(--accent2); }
+  .stat-label { font-size: 0.65rem; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; }
+
+  /* Password dialog */
+  .dialog-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    backdrop-filter: blur(4px);
+    z-index: 500;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+  .dialog-overlay.open { display: flex; }
+  .dialog {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    width: 340px;
+    animation: dialogIn 0.2s ease;
+  }
+  @keyframes dialogIn {
+    from { opacity: 0; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  .dialog-title { font-family: var(--sans); font-weight: 700; margin-bottom: 6px; }
+  .dialog-sub { font-size: 0.78rem; color: var(--text3); margin-bottom: 16px; }
+  .dialog-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+
+  /* Responsive */
+  @media (max-width: 640px) {
+    .field-row { grid-template-columns: 1fr; }
+    .compose-footer { flex-direction: column; gap: 10px; align-items: stretch; }
+    .compose-footer-left { flex-wrap: wrap; }
+    header { padding: 0 1rem; }
+    main { padding: 1.5rem 1rem 3rem; }
+  }
+
+  /* Scrollbar global */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* Highlight for search */
+  mark {
+    background: rgba(124,106,247,0.25);
+    color: var(--accent2);
+    border-radius: 2px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="logo" onclick="showView('compose')">
+    <div class="logo-icon">⌥</div>
+    Paste<span>Vault</span>
+  </a>
+  <nav>
+    <button class="nav-btn active" id="nav-compose" onclick="showView('compose')">+ New Paste</button>
+    <button class="nav-btn" id="nav-list" onclick="showView('list')">My Pastes</button>
+  </nav>
+</header>
+
+<main>
+  <!-- COMPOSE -->
+  <div class="view active" id="view-compose">
+    <div class="compose-header">
+      <div class="compose-title">New Paste</div>
+      <div class="compose-subtitle">// Share code, text, or anything</div>
+    </div>
+
+    <div class="field-row">
+      <div class="field">
+        <label>Title</label>
+        <input type="text" id="paste-title" placeholder="Untitled paste…">
+      </div>
+      <div class="field">
+        <label>Syntax</label>
+        <select id="paste-lang">
+          <option value="plain">Plain Text</option>
+          <option value="javascript">JavaScript</option>
+          <option value="typescript">TypeScript</option>
+          <option value="python">Python</option>
+          <option value="html">HTML</option>
+          <option value="css">CSS</option>
+          <option value="json">JSON</option>
+          <option value="bash">Bash / Shell</option>
+          <option value="sql">SQL</option>
+          <option value="rust">Rust</option>
+          <option value="go">Go</option>
+          <option value="cpp">C / C++</option>
+          <option value="java">Java</option>
+          <option value="php">PHP</option>
+          <option value="ruby">Ruby</option>
+          <option value="markdown">Markdown</option>
+          <option value="yaml">YAML</option>
+          <option value="xml">XML</option>
+          <option value="diff">Diff</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Expiry</label>
+        <select id="paste-expiry">
+          <option value="0">Never</option>
+          <option value="10">10 minutes</option>
+          <option value="60">1 hour</option>
+          <option value="1440">1 day</option>
+          <option value="10080">1 week</option>
+          <option value="43200">1 month</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="field-row" style="grid-template-columns: 1fr 160px;">
+      <div class="field">
+        <label>Password (optional)</label>
+        <input type="password" id="paste-password" placeholder="Leave blank for no password…">
+      </div>
+      <div class="field">
+        <label>Visibility</label>
+        <select id="paste-visibility">
+          <option value="public">Public</option>
+          <option value="private">Private</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="editor-wrap">
+      <div class="editor-toolbar">
+        <div class="editor-toolbar-left">
+          <div class="toolbar-dot dot-red"></div>
+          <div class="toolbar-dot dot-yellow"></div>
+          <div class="toolbar-dot dot-green"></div>
+          <span class="lang-label" id="editor-lang-label">// plain text</span>
+        </div>
+        <span class="char-count" id="char-count">0 chars</span>
+      </div>
+      <div class="editor-inner">
+        <div class="line-numbers" id="line-numbers">1</div>
+        <textarea id="paste-content" placeholder="// Paste your code or text here…" spellcheck="false"></textarea>
+      </div>
+    </div>
+
+    <div class="compose-footer">
+      <div class="compose-footer-left">
+        <div class="tag-input-wrap">
+          <span>#</span>
+          <input type="text" id="paste-tags" placeholder="tags, comma separated">
+        </div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" onclick="clearCompose()">⊘ Clear</button>
+        <button class="btn btn-primary" onclick="savePaste()">↑ Save Paste</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIST -->
+  <div class="view" id="view-list">
+    <div class="list-header">
+      <div>
+        <div class="list-title">My Pastes</div>
+        <div class="list-meta" id="list-meta">Loading…</div>
+      </div>
+      <button class="btn btn-primary" onclick="showView('compose')">+ New</button>
+    </div>
+
+    <div class="stats-bar" id="stats-bar"></div>
+
+    <div class="search-bar">
+      <input type="text" id="search-input" placeholder="Search pastes…" oninput="renderList()">
+      <select id="filter-lang" onchange="renderList()" style="width:160px">
+        <option value="">All languages</option>
+      </select>
+    </div>
+
+    <div class="paste-grid" id="paste-grid"></div>
+  </div>
+
+  <!-- VIEW PASTE -->
+  <div class="view" id="view-paste">
+    <div class="view-paste-header">
+      <div class="view-paste-name" id="vp-title"></div>
+      <div class="view-meta-row">
+        <span class="view-meta-item">🕐 <span id="vp-date"></span></span>
+        <span class="view-meta-item">📄 <span id="vp-lines"></span> lines</span>
+        <span class="view-meta-item">🔤 <span id="vp-chars"></span> chars</span>
+        <span class="view-meta-item badge badge-lang" id="vp-lang"></span>
+        <span class="view-meta-item" id="vp-expiry-badge"></span>
+        <span class="view-meta-item" id="vp-tags-display"></span>
+      </div>
+      <div class="view-actions">
+        <button class="btn btn-ghost" onclick="copyPasteContent()">⎘ Copy</button>
+        <button class="btn btn-ghost" onclick="downloadPaste()">↓ Download</button>
+        <button class="btn btn-ghost" onclick="duplicatePaste()">⊞ Duplicate</button>
+        <button class="btn btn-ghost" onclick="sharePaste()">⟳ Share Link</button>
+        <button class="btn btn-danger" onclick="deletePaste()">✕ Delete</button>
+      </div>
+    </div>
+
+    <div class="code-block">
+      <div class="code-block-header">
+        <span class="code-block-lang" id="vp-lang-label"></span>
+        <div class="code-block-actions">
+          <button class="btn btn-ghost" style="padding:4px 10px;font-size:0.72rem" onclick="copyPasteContent()">Copy</button>
+        </div>
+      </div>
+      <div class="code-view">
+        <div class="code-lines" id="vp-line-nums"></div>
+        <pre class="code-content" id="vp-content"></pre>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Toast container -->
+<div class="toast-container" id="toast-container"></div>
+
+<!-- Password dialog -->
+<div class="dialog-overlay" id="pwd-dialog">
+  <div class="dialog">
+    <div class="dialog-title">🔒 Password Protected</div>
+    <div class="dialog-sub">This paste requires a password to view.</div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="pwd-input" placeholder="Enter password…" onkeydown="if(event.key==='Enter')checkPassword()">
+    </div>
+    <div class="dialog-actions">
+      <button class="btn btn-ghost" onclick="closePwdDialog()">Cancel</button>
+      <button class="btn btn-primary" onclick="checkPassword()">Unlock</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============== STATE ==============
+let pastes = JSON.parse(localStorage.getItem('pastevault_pastes') || '[]');
+let currentPasteId = null;
+let pendingUnlockId = null;
+
+function save() {
+  localStorage.setItem('pastevault_pastes', JSON.stringify(pastes));
+}
+
+// ============== ID ==============
+function genId() {
+  return Math.random().toString(36).slice(2, 10).toUpperCase();
+}
+
+// ============== VIEWS ==============
+function showView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-' + v).classList.add('active');
+  const nb = document.getElementById('nav-' + v);
+  if (nb) nb.classList.add('active');
+  if (v === 'list') renderList();
+}
+
+// ============== EDITOR ==============
+const textarea = document.getElementById('paste-content');
+const lineNums = document.getElementById('line-numbers');
+const charCount = document.getElementById('char-count');
+const editorLangLabel = document.getElementById('editor-lang-label');
+const langSelect = document.getElementById('paste-lang');
+
+function updateEditor() {
+  const lines = textarea.value.split('\n');
+  lineNums.textContent = lines.map((_, i) => i + 1).join('\n');
+  charCount.textContent = textarea.value.length + ' chars';
+}
+
+textarea.addEventListener('input', updateEditor);
+textarea.addEventListener('keydown', e => {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    const s = textarea.selectionStart;
+    const val = textarea.value;
+    textarea.value = val.slice(0, s) + '  ' + val.slice(textarea.selectionEnd);
+    textarea.selectionStart = textarea.selectionEnd = s + 2;
+    updateEditor();
+  }
+});
+textarea.addEventListener('scroll', () => {
+  lineNums.scrollTop = textarea.scrollTop;
+});
+
+langSelect.addEventListener('change', () => {
+  editorLangLabel.textContent = '// ' + langSelect.options[langSelect.selectedIndex].text.toLowerCase();
+});
+
+// ============== SAVE ==============
+function savePaste() {
+  const content = textarea.value.trim();
+  if (!content) { toast('Paste content cannot be empty', 'error'); return; }
+
+  const expiryMins = parseInt(document.getElementById('paste-expiry').value);
+  const expiresAt = expiryMins > 0 ? Date.now() + expiryMins * 60 * 1000 : null;
+
+  const rawTags = document.getElementById('paste-tags').value;
+  const tags = rawTags ? rawTags.split(',').map(t => t.trim()).filter(Boolean) : [];
+
+  const paste = {
+    id: genId(),
+    title: document.getElementById('paste-title').value.trim(),
+    content,
+    lang: langSelect.value,
+    langLabel: langSelect.options[langSelect.selectedIndex].text,
+    visibility: document.getElementById('paste-visibility').value,
+    password: document.getElementById('paste-password').value || null,
+    expiresAt,
+    tags,
+    createdAt: Date.now(),
+    views: 0,
+  };
+
+  pastes.unshift(paste);
+  save();
+  clearCompose();
+  toast('Paste saved! ID: ' + paste.id, 'success');
+  setTimeout(() => openPaste(paste.id), 400);
+}
+
+function clearCompose() {
+  textarea.value = '';
+  document.getElementById('paste-title').value = '';
+  document.getElementById('paste-password').value = '';
+  document.getElementById('paste-tags').value = '';
+  document.getElementById('paste-lang').value = 'plain';
+  document.getElementById('paste-expiry').value = '0';
+  document.getElementById('paste-visibility').value = 'public';
+  editorLangLabel.textContent = '// plain text';
+  updateEditor();
+}
+
+// ============== LIST ==============
+function isExpired(p) {
+  return p.expiresAt && Date.now() > p.expiresAt;
+}
+
+function pruneExpired() {
+  const before = pastes.length;
+  pastes = pastes.filter(p => !isExpired(p));
+  if (pastes.length !== before) save();
+}
+
+function renderList() {
+  pruneExpired();
+  const q = document.getElementById('search-input').value.toLowerCase();
+  const filterLang = document.getElementById('filter-lang').value;
+
+  // Build lang filter options
+  const langs = [...new Set(pastes.map(p => p.lang))];
+  const fl = document.getElementById('filter-lang');
+  const curVal = fl.value;
+  fl.innerHTML = '<option value="">All languages</option>' + langs.map(l => `<option value="${l}" ${l === curVal ? 'selected' : ''}>${l}</option>`).join('');
+  fl.value = curVal;
+
+  let filtered = pastes.filter(p => {
+    const matchQ = !q || p.title.toLowerCase().includes(q) || p.content.toLowerCase().includes(q) || (p.tags || []).some(t => t.toLowerCase().includes(q));
+    const matchLang = !filterLang || p.lang === filterLang;
+    return matchQ && matchLang;
+  });
+
+  document.getElementById('list-meta').textContent = filtered.length + ' of ' + pastes.length + ' pastes';
+
+  // Stats
+  const totalChars = pastes.reduce((a, p) => a + p.content.length, 0);
+  const totalViews = pastes.reduce((a, p) => a + (p.views || 0), 0);
+  document.getElementById('stats-bar').innerHTML = `
+    <div class="stat"><div class="stat-val">${pastes.length}</div><div class="stat-label">Pastes</div></div>
+    <div class="stat"><div class="stat-val">${fmtNum(totalChars)}</div><div class="stat-label">Characters</div></div>
+    <div class="stat"><div class="stat-val">${totalViews}</div><div class="stat-label">Total Views</div></div>
+    <div class="stat"><div class="stat-val">${langs.length}</div><div class="stat-label">Languages</div></div>
+  `;
+
+  const grid = document.getElementById('paste-grid');
+  if (!filtered.length) {
+    grid.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">📋</div>
+      <div class="empty-title">${pastes.length === 0 ? 'No pastes yet' : 'No matches'}</div>
+      <div class="empty-sub">${pastes.length === 0 ? 'Create your first paste above' : 'Try a different search term'}</div>
+    </div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(p => {
+    const preview = highlight(p.content.split('\n')[0].slice(0, 120), q);
+    const expBadge = p.expiresAt
+      ? `<span class="badge badge-exp">⏱ ${timeLeft(p.expiresAt)}</span>`
+      : '';
+    const visBadge = p.visibility === 'private'
+      ? `<span class="badge badge-private">🔒 Private</span>`
+      : `<span class="badge badge-public">◉ Public</span>`;
+    const locked = p.password ? '🔒 ' : '';
+    const titleDisplay = p.title
+      ? highlight(p.title, q)
+      : '<span class="paste-name untitled">Untitled</span>';
+
+    return `<div class="paste-card" onclick="openPaste('${p.id}')">
+      <div class="paste-card-top">
+        <div class="paste-name">${locked}${titleDisplay}</div>
+        <div class="paste-badges">
+          <span class="badge badge-lang">${escHtml(p.langLabel || p.lang)}</span>
+          ${visBadge}
+          ${expBadge}
+        </div>
+      </div>
+      <div class="paste-preview">${preview || '<em style="color:var(--text3)">(empty)</em>'}</div>
+      <div class="paste-card-bottom">
+        <div class="paste-meta-row">
+          <span class="paste-meta-item">🗓 ${fmtDate(p.createdAt)}</span>
+          <span class="paste-meta-item">📄 ${p.content.split('\n').length} lines</span>
+          <span class="paste-meta-item">👁 ${p.views || 0} views</span>
+          ${(p.tags || []).length ? `<span class="paste-meta-item">${p.tags.map(t => '#' + t).join(' ')}</span>` : ''}
+        </div>
+        <div style="display:flex;gap:6px">
+          <span class="paste-meta-item">${p.id}</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ============== OPEN PASTE ==============
+function openPaste(id) {
+  const p = pastes.find(x => x.id === id);
+  if (!p) { toast('Paste not found', 'error'); return; }
+  if (isExpired(p)) { toast('This paste has expired', 'error'); renderList(); return; }
+
+  if (p.password) {
+    pendingUnlockId = id;
+    document.getElementById('pwd-dialog').classList.add('open');
+    document.getElementById('pwd-input').value = '';
+    setTimeout(() => document.getElementById('pwd-input').focus(), 100);
+    return;
+  }
+
+  renderPaste(p);
+}
+
+function renderPaste(p) {
+  currentPasteId = p.id;
+  p.views = (p.views || 0) + 1;
+  save();
+
+  const title = p.title || 'Untitled Paste';
+  const el = document.getElementById('vp-title');
+  el.textContent = title;
+  el.className = 'view-paste-name' + (p.title ? '' : ' untitled');
+
+  document.getElementById('vp-date').textContent = fmtDate(p.createdAt);
+  const lines = p.content.split('\n');
+  document.getElementById('vp-lines').textContent = lines.length;
+  document.getElementById('vp-chars').textContent = p.content.length;
+  document.getElementById('vp-lang').textContent = p.langLabel || p.lang;
+  document.getElementById('vp-lang-label').textContent = (p.langLabel || p.lang).toUpperCase();
+
+  const expEl = document.getElementById('vp-expiry-badge');
+  expEl.textContent = p.expiresAt ? ('⏱ Expires in ' + timeLeft(p.expiresAt)) : '';
+
+  const tagsEl = document.getElementById('vp-tags-display');
+  tagsEl.textContent = (p.tags || []).map(t => '#' + t).join(' ');
+
+  document.getElementById('vp-line-nums').textContent = lines.map((_, i) => i + 1).join('\n');
+  document.getElementById('vp-content').textContent = p.content;
+
+  showView('paste');
+}
+
+// ============== PASSWORD ==============
+function checkPassword() {
+  const p = pastes.find(x => x.id === pendingUnlockId);
+  if (!p) return;
+  const input = document.getElementById('pwd-input').value;
+  if (input === p.password) {
+    closePwdDialog();
+    // Temporarily clear password for render
+    const savedPwd = p.password;
+    p.password = null;
+    renderPaste(p);
+    p.password = savedPwd;
+  } else {
+    document.getElementById('pwd-input').style.borderColor = 'var(--red)';
+    toast('Incorrect password', 'error');
+    setTimeout(() => document.getElementById('pwd-input').style.borderColor = '', 1000);
+  }
+}
+
+function closePwdDialog() {
+  document.getElementById('pwd-dialog').classList.remove('open');
+  pendingUnlockId = null;
+}
+
+// ============== PASTE ACTIONS ==============
+function copyPasteContent() {
+  const p = pastes.find(x => x.id === currentPasteId);
+  if (!p) return;
+  navigator.clipboard.writeText(p.content).then(() => toast('Copied to clipboard!', 'success'));
+}
+
+function downloadPaste() {
+  const p = pastes.find(x => x.id === currentPasteId);
+  if (!p) return;
+  const ext = { javascript:'js', typescript:'ts', python:'py', html:'html', css:'css',
+    json:'json', bash:'sh', sql:'sql', rust:'rs', go:'go', cpp:'cpp', java:'java',
+    php:'php', ruby:'rb', markdown:'md', yaml:'yml', xml:'xml' }[p.lang] || 'txt';
+  const blob = new Blob([p.content], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (p.title || 'paste') + '.' + ext;
+  a.click();
+  toast('Downloading…', 'success');
+}
+
+function duplicatePaste() {
+  const p = pastes.find(x => x.id === currentPasteId);
+  if (!p) return;
+  showView('compose');
+  document.getElementById('paste-title').value = (p.title ? p.title + ' (copy)' : '');
+  textarea.value = p.content;
+  document.getElementById('paste-lang').value = p.lang;
+  editorLangLabel.textContent = '// ' + (p.langLabel || p.lang).toLowerCase();
+  document.getElementById('paste-tags').value = (p.tags || []).join(', ');
+  updateEditor();
+  toast('Duplicated into editor', 'success');
+}
+
+function sharePaste() {
+  const url = window.location.href.split('?')[0] + '?paste=' + currentPasteId;
+  navigator.clipboard.writeText(url).then(() => toast('Share link copied!', 'success'));
+}
+
+function deletePaste() {
+  if (!confirm('Delete this paste? This cannot be undone.')) return;
+  pastes = pastes.filter(x => x.id !== currentPasteId);
+  save();
+  toast('Paste deleted', 'success');
+  showView('list');
+}
+
+// ============== UTILS ==============
+function fmtDate(ts) {
+  const d = new Date(ts);
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ' ' +
+    d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+}
+
+function fmtNum(n) {
+  if (n >= 1000000) return (n/1000000).toFixed(1) + 'M';
+  if (n >= 1000) return (n/1000).toFixed(1) + 'K';
+  return n;
+}
+
+function timeLeft(ts) {
+  const diff = ts - Date.now();
+  if (diff <= 0) return 'expired';
+  const mins = Math.floor(diff / 60000);
+  if (mins < 60) return mins + 'm';
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return hrs + 'h';
+  return Math.floor(hrs / 24) + 'd';
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function highlight(text, q) {
+  const safe = escHtml(text);
+  if (!q) return safe;
+  const re = new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + ')', 'gi');
+  return safe.replace(re, '<mark>$1</mark>');
+}
+
+function toast(msg, type = 'success') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.innerHTML = `<span class="toast-icon">${type === 'success' ? '✓' : '✕'}</span> ${escHtml(msg)}`;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+// ============== URL PARAMS ==============
+function handleUrl() {
+  const params = new URLSearchParams(location.search);
+  const pid = params.get('paste');
+  if (pid) {
+    const p = pastes.find(x => x.id === pid);
+    if (p) openPaste(pid);
+    else toast('Paste not found or expired', 'error');
+  }
+}
+
+// ============== INIT ==============
+updateEditor();
+pruneExpired();
+handleUrl();
+</script>
+</body>
+</html>
